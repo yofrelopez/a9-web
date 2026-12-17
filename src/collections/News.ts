@@ -54,7 +54,7 @@ export const News: CollectionConfig = {
   versions: {
     drafts: {
       autosave: {
-        interval: 375, // Auto-save every 375ms
+        interval: 5000, // Evita ráfagas de escrituras en serverless/Neon al editar
       },
     },
     maxPerDoc: 50,
@@ -281,8 +281,14 @@ export const News: CollectionConfig = {
       },
     ],
     afterChange: [
-      ({ doc, operation }) => {
-        if (operation === 'create' || operation === 'update') {
+      ({ doc, previousDoc, operation, req }) => {
+        // No invalidar caché en autoguardados de borradores
+        if (req?.query?.autosave) return doc
+
+        const isPublished = doc?.status === 'published'
+        const wasPublished = previousDoc?.status === 'published'
+
+        if ((operation === 'create' || operation === 'update') && (isPublished || wasPublished)) {
           revalidateTag('news')
         }
         return doc

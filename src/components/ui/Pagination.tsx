@@ -6,9 +6,16 @@ interface PaginationProps {
     currentPage: number
     totalPages: number
     baseUrl: string
+    pagePathPrefix?: string
 }
 
-export function Pagination({ currentPage, totalPages, baseUrl }: PaginationProps) {
+export function Pagination({ currentPage, totalPages, baseUrl, pagePathPrefix }: PaginationProps) {
+    const getPageHref = (page: number) => {
+        if (pagePathPrefix) {
+            return page <= 1 ? baseUrl : `${pagePathPrefix}/${page}`
+        }
+        return `${baseUrl}?page=${page}`
+    }
     // Logic to determine visible page numbers (sliding window or simple range)
     // For simplicity and typical use cases, we show all if <= 7, otherwise smart truncation
     // But let's start with a solid simple version that is robust.
@@ -52,7 +59,7 @@ export function Pagination({ currentPage, totalPages, baseUrl }: PaginationProps
             {/* Previous Button */}
             {currentPage > 1 ? (
                 <Link
-                    href={`${baseUrl}?page=${currentPage - 1}`}
+                    href={getPageHref(currentPage - 1)}
                     className="flex items-center justify-center w-10 h-10 rounded-full bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 hover:bg-primary/10 hover:text-primary hover:border-primary/30 transition-all duration-200 group"
                     aria-label="Anterior"
                 >
@@ -80,7 +87,7 @@ export function Pagination({ currentPage, totalPages, baseUrl }: PaginationProps
                     return (
                         <Link
                             key={page}
-                            href={`${baseUrl}?page=${page}`}
+                            href={getPageHref(page as number)}
                             className={cn(
                                 "flex items-center justify-center w-9 h-9 text-sm font-bold rounded-full transition-all duration-200",
                                 isCurrent
@@ -97,7 +104,7 @@ export function Pagination({ currentPage, totalPages, baseUrl }: PaginationProps
             {/* Next Button */}
             {currentPage < totalPages ? (
                 <Link
-                    href={`${baseUrl}?page=${currentPage + 1}`}
+                    href={getPageHref(currentPage + 1)}
                     className="flex items-center justify-center w-10 h-10 rounded-full bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 hover:bg-primary/10 hover:text-primary hover:border-primary/30 transition-all duration-200 group"
                     aria-label="Siguiente"
                 >

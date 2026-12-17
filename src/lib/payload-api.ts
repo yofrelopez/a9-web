@@ -68,7 +68,18 @@ export const getNews = unstable_cache(
             page,
             sort: '-publishedAt',
             where,
-            depth: 2,
+            depth: 1,
+            select: {
+                title: true,
+                slug: true,
+                excerpt: true,
+                featuredImage: true,
+                author: true,
+                categories: true,
+                publishedAt: true,
+                featured: true,
+                status: true,
+            },
         }) as unknown as NewsListResponse
 
         const docs = result.docs.map(transformNewsItem)
@@ -100,7 +111,7 @@ export const getNewsBySlug = unstable_cache(
                 },
             },
             limit: 1,
-            depth: 2,
+            depth: 1,
         })
 
         if (!result.docs || result.docs.length === 0) {

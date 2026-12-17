@@ -7,9 +7,9 @@ Sitemap: https://a9-web.vercel.app/sitemap.xml
 # Crawl delay
 Crawl-delay: 1
 
-# Disallow admin areas (if any)
-# Disallow: /admin
-# Disallow: /api
+# Disallow admin and API areas
+Disallow: /admin
+Disallow: /api
 
 # Allow all important pages
 Allow: /

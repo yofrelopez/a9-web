@@ -27,6 +27,11 @@ const nextConfig: NextConfig = {
         destination: '/admin/collections/news',
         permanent: false,
       },
+      {
+        source: '/api/radio-stream',
+        destination: 'https://panel.foxradios.com:8100/radioantena9',
+        permanent: false,
+      },
     ]
   },
 };

@@ -1,80 +1,31 @@
 "use client";
 
-import { useRef, useState, useEffect, useCallback } from "react";
+import { useRef, useState, useEffect } from "react";
 import { Play, Pause, Volume2, VolumeX } from "lucide-react";
-import AudioMotionAnalyzer from "audiomotion-analyzer";
 import { useCurrentProgram } from "@/hooks/useCurrentProgram";
 import { useRadioPlayer } from "@/hooks/useRadioPlayer";
 
+// Stream directo para no consumir funciones serverless de Vercel
+const RADIO_STREAM_URL = "https://panel.foxradios.com:8100/radioantena9";
+const MOBILE_BAR_HEIGHTS = [16, 28, 22, 34, 18, 30, 26, 38, 20, 32, 24, 36, 18, 28, 20];
+const DESKTOP_BAR_HEIGHTS = [
+  14, 24, 18, 32, 22, 36, 20, 28, 38, 16, 30, 24, 34, 18, 26,
+  36, 22, 30, 16, 34, 24, 38, 20, 28, 32, 18, 26, 34, 22, 16,
+];
+
 export default function SimpleRadioPlayer() {
   const audioRef = useRef<HTMLAudioElement>(null);
-  const spectrumRef = useRef<HTMLDivElement>(null);
-  const audioMotionRef = useRef<AudioMotionAnalyzer | null>(null);
-  
+
   const [isMuted, setIsMuted] = useState(false);
   const [volume, setVolume] = useState(0.7);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [audioMotionReady, setAudioMotionReady] = useState(false);
-
 
   // Hook para obtener el programa actual
   const { currentProgram } = useCurrentProgram();
-  
+
   // Hook para el estado global del radio player
   const { isPlaying, startPlayback, stopPlayback } = useRadioPlayer();
-  
-  // URL del stream de radio a través del proxy local (sin CORS)
-  const RADIO_STREAM_URL = "/api/radio-stream";
-
-  // Inicializar AudioMotion de manera segura
-  const initializeAudioMotion = useCallback(() => {
-    if (!audioRef.current || !spectrumRef.current || audioMotionRef.current) {
-      console.log('AudioMotion: Skipping initialization');
-      return;
-    }
-
-    try {
-      console.log('AudioMotion: Initializing...');
-      
-      // Detectar si es móvil para ajustar configuración
-      const isMobile = window.innerWidth < 640; // sm breakpoint
-      
-      audioMotionRef.current = new AudioMotionAnalyzer(spectrumRef.current, {
-        source: audioRef.current,
-        height: 48, // Altura del contenedor
-        mode: isMobile ? 4 : 6, // Menos bandas en móvil (1/6 octave vs 1/3 octave)
-        frequencyScale: 'log',
-        gradient: 'prism',
-        showPeaks: true,
-        smoothing: 0.8,
-        barSpace: isMobile ? 0.15 : 0.1, // Más espacio entre barras en móvil
-        ledBars: false, // Mantener simple
-        lumiBars: false,
-        reflexRatio: 0,
-        minDecibels: -70,
-        maxDecibels: -10,
-        showScaleX: false,
-        showScaleY: false,
-        overlay: true,
-        showBgColor: false,
-        connectSpeakers: true // CORREGIDO: Sí conectar a speakers
-      });
-
-      // Sincronizar volumen y mute con el estado actual
-      const currentVolume = isMuted ? 0 : volume;
-      audioMotionRef.current.volume = currentVolume;
-      
-      console.log(`AudioMotion: Volume set to ${currentVolume}`);
-      
-      console.log('AudioMotion: Initialized successfully');
-      setAudioMotionReady(true);
-      
-    } catch (err) {
-      console.warn('AudioMotion: Failed to initialize, using CSS fallback', err);
-      setAudioMotionReady(false);
-    }
-  }, [isMuted, volume]);
 
 
 
@@ -135,29 +86,19 @@ export default function SimpleRadioPlayer() {
   const handleMute = () => {
     const audio = audioRef.current;
     if (!audio) return;
-    
+
     const newMutedState = !isMuted;
     audio.muted = newMutedState;
     setIsMuted(newMutedState);
-    
-    // Sincronizar con AudioMotion
-    if (audioMotionRef.current) {
-      audioMotionRef.current.volume = newMutedState ? 0 : volume;
-    }
   };
 
   // Manejar cambio de volumen
   const handleVolumeChange = (newVolume: number) => {
     const audio = audioRef.current;
     if (!audio) return;
-    
+
     setVolume(newVolume);
     audio.volume = newVolume;
-    
-    // Sincronizar con AudioMotion
-    if (audioMotionRef.current && !isMuted) {
-      audioMotionRef.current.volume = newVolume;
-    }
   };
 
 
@@ -171,13 +112,6 @@ export default function SimpleRadioPlayer() {
       startPlayback();
       setIsLoading(false);
       setError(null);
-      
-      // Inicializar AudioMotion después de que el audio funcione
-      if (!audioMotionReady && !audioMotionRef.current) {
-        setTimeout(() => {
-          initializeAudioMotion();
-        }, 1500); // Esperar a que el stream se estabilice
-      }
     };
 
     const handlePause = () => {
@@ -215,7 +149,7 @@ export default function SimpleRadioPlayer() {
       audio.removeEventListener('waiting', handleWaiting);
       audio.removeEventListener('canplay', handleCanPlay);
     };
-  }, [volume, isMuted, initializeAudioMotion, startPlayback, stopPlayback, audioMotionReady]);
+  }, [volume, isMuted, startPlayback, stopPlayback]);
 
   // Escuchar cambios en el estado global para controlar el audio desde el navbar
   useEffect(() => {
@@ -241,21 +175,6 @@ export default function SimpleRadioPlayer() {
       audio.pause();
     }
   }, [isPlaying, stopPlayback]);
-
-  // Cleanup AudioMotion al desmontar
-  useEffect(() => {
-    return () => {
-      if (audioMotionRef.current) {
-        try {
-          console.log('AudioMotion: Cleaning up...');
-          audioMotionRef.current.destroy();
-          audioMotionRef.current = null;
-        } catch (err) {
-          console.warn('AudioMotion: Error during cleanup', err);
-        }
-      }
-    };
-  }, []);
 
   return (
     <div className="fixed bottom-0 left-0 right-0 bg-gradient-to-r from-gray-900/95 via-purple-900/95 to-gray-900/95 backdrop-blur-xl border-t border-white/10 shadow-2xl z-50">
@@ -320,60 +239,42 @@ export default function SimpleRadioPlayer() {
               </div>
             )}
             
-            {/* Contenedor AudioMotion */}
-            <div 
-              ref={spectrumRef}
-              className="absolute inset-0 w-full h-full"
-              style={{ display: audioMotionReady ? 'block' : 'none' }}
-            />
-            
-            {/* Fallback CSS cuando AudioMotion no está listo */}
-            {!audioMotionReady && (
+            {/* Visualizador CSS sin proxy CORS ni Web Audio API */}
+            {isPlaying ? (
               <>
-                {isPlaying ? (
-                  <>
-                    {/* Versión móvil - menos barras */}
-                    <div className="flex items-center gap-1 w-full justify-center sm:hidden">
-                      {Array.from({ length: 15 }, (_, i) => (
-                        <div
-                          key={i}
-                          className="w-1 bg-gradient-to-t from-pink-400 to-purple-400 rounded-full animate-pulse"
-                          style={{
-                            height: `${Math.random() * 32 + 8}px`,
-                            animationDelay: `${i * 80}ms`,
-                            animationDuration: `${800 + Math.random() * 400}ms`
-                          }}
-                        />
-                      ))}
-                    </div>
-                    
-                    {/* Versión desktop - cantidad normal */}
-                    <div className="hidden sm:flex items-center gap-1 w-full justify-center">
-                      {Array.from({ length: 30 }, (_, i) => (
-                        <div
-                          key={i}
-                          className="w-1 bg-gradient-to-t from-pink-400 to-purple-400 rounded-full animate-pulse"
-                          style={{
-                            height: `${Math.random() * 32 + 8}px`,
-                            animationDelay: `${i * 80}ms`,
-                            animationDuration: `${800 + Math.random() * 400}ms`
-                          }}
-                        />
-                      ))}
-                    </div>
-                  </>
-                ) : (
-                  <div className="text-white/40 text-xs text-center">
-                    {isLoading ? 'Conectando...' : 'Espectro de audio'}
-                  </div>
-                )}
+                {/* Versión móvil - menos barras */}
+                <div className="flex items-center gap-1 w-full justify-center sm:hidden">
+                  {MOBILE_BAR_HEIGHTS.map((height, i) => (
+                    <div
+                      key={i}
+                      className="w-1 bg-gradient-to-t from-pink-400 to-purple-400 rounded-full animate-pulse"
+                      style={{
+                        height: `${height}px`,
+                        animationDelay: `${i * 80}ms`,
+                        animationDuration: `${800 + (i % 5) * 80}ms`
+                      }}
+                    />
+                  ))}
+                </div>
+
+                {/* Versión desktop - cantidad normal */}
+                <div className="hidden sm:flex items-center gap-1 w-full justify-center">
+                  {DESKTOP_BAR_HEIGHTS.map((height, i) => (
+                    <div
+                      key={i}
+                      className="w-1 bg-gradient-to-t from-pink-400 to-purple-400 rounded-full animate-pulse"
+                      style={{
+                        height: `${height}px`,
+                        animationDelay: `${i * 80}ms`,
+                        animationDuration: `${800 + (i % 5) * 80}ms`
+                      }}
+                    />
+                  ))}
+                </div>
               </>
-            )}
-            
-            {/* Indicador de AudioMotion activo */}
-            {audioMotionReady && (
-              <div className="absolute top-1 right-2 text-xs text-white/30">
-                AM
+            ) : (
+              <div className="text-white/40 text-xs text-center">
+                {isLoading ? 'Conectando...' : 'Espectro de audio'}
               </div>
             )}
           </div>
@@ -421,12 +322,11 @@ export default function SimpleRadioPlayer() {
           </div>
         </div>
 
-        {/* Audio element */}
+        {/* Audio element directo sin crossOrigin para evitar bloqueos CORS */}
         <audio
           ref={audioRef}
           src={RADIO_STREAM_URL}
           preload="none"
-          crossOrigin="anonymous"
         />
       </div>
     </div>
